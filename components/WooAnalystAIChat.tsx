@@ -1,7 +1,7 @@
 // components/WooAnalystAIChat.tsx: Woo AI chat on the standard chat screen. Uses the AI SDK chat, AI-suggested follow-up buttons, and cards for reports, sheets, and documents.
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import ChatShell, { Bubble, ChatInput } from "@/components/ChatShell";
@@ -10,7 +10,7 @@ import { useOpenArtifact } from "@/components/ArtifactProvider";
 import { ReportBlock } from "@/components/reports/ReportBlock";
 import { toolPartSpec } from "@/lib/json-render/report-layout";
 
-type Props = { toolbar: ReactNode; title: string; subtitle?: string; api?: string; model?: string };
+type Props = { toolbar: ReactNode; title: string; subtitle?: string; api?: string; suggestApi?: string; model?: string };
 
 const iconButton = "flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-zinc-600 hover:bg-zinc-100";
 const eyeIcon = (
@@ -72,12 +72,41 @@ function renderPart(part: any, key: number, open: ((artifact: any) => void) | nu
   return null;
 }
 
-export default function WooAnalystAIChat({ toolbar, title, subtitle, api = "/api/agents/woo-analyst-ai/chat", model }: Props) {  
+export default function WooAnalystAIChat({ toolbar, title, subtitle, api = "/api/agents/woo-analyst-ai/chat", suggestApi = "/api/agents/woo-analyst-ai/suggest", model }: Props) {
   const [transport] = useState(() => new DefaultChatTransport({ api }));
   const { messages, sendMessage, status, error } = useChat({ transport });
   const open = useOpenArtifact();
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestedByMessage, setSuggestedByMessage] = useState<Record<string, string[]>>({});
+  const requested = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "assistant" || requested.current.has(last.id)) return;
+
+    const report: any = last.parts.find((p: any) => p.type === "dynamic-tool" && p.state === "output-available");
+    const questionPart: any = [...messages].reverse().find((m) => m.role === "user")?.parts.find((p: any) => p.type === "text");
+    const question: string = questionPart?.text ?? "";
+    const answer = last.parts.filter((p: any) => p.type === "text").map((p: any) => p.text).join("\n");
+    if (!report && !answer) return;
+
+    requested.current.add(last.id);
+    setSuggesting(true);
+    fetch(suggestApi, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, answer, reportData: report ? JSON.stringify(report.output) : "" }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        setSuggestedByMessage((prev) => ({ ...prev, [last.id]: data.suggestions ?? [] }));
+      })
+      .catch(() => { })
+      .finally(() => setSuggesting(false));
+  }, [status, messages, suggestApi]);
 
   // Sends a typed question.
   function submit(e: FormEvent) {
@@ -108,7 +137,7 @@ export default function WooAnalystAIChat({ toolbar, title, subtitle, api = "/api
           <Bubble role="assistant">Hi, I'm the Woo Analyst AI Chat. Ask me about sales, orders, products, customers, or coupons.</Bubble>
         </div>
       )}
-            {messages.map((m) => {
+      {messages.map((m) => {
         // Shows only the last text block of a reply, so the answer is not repeated. The editor panel gets that same text.
         const textParts = m.parts.filter((p: any) => p.type === "text");
         const lastText: any = textParts[textParts.length - 1];
@@ -116,7 +145,8 @@ export default function WooAnalystAIChat({ toolbar, title, subtitle, api = "/api
         // Only the last set of suggestions in a reply. They are drawn below the answer text.
         const suggestionParts = m.parts.filter((p: any) => p.type === "tool-suggest_followups" && p.state === "output-available");
         const lastSuggestion: any = suggestionParts[suggestionParts.length - 1];
-        const suggestions: string[] = lastSuggestion?.output?.suggestions ?? [];
+        const modelSuggestions: string[] = lastSuggestion?.output?.suggestions ?? [];
+        const suggestions: string[] = modelSuggestions.length > 0 ? modelSuggestions : suggestedByMessage[m.id] ?? [];
         return (
           <div key={m.id} className="flex flex-col gap-3">
             {m.parts.map((part: any, i: number) => {
@@ -132,8 +162,11 @@ export default function WooAnalystAIChat({ toolbar, title, subtitle, api = "/api
               if (part.type === "tool-suggest_followups") return null;
               return renderPart(part, i, open, replyText, suggestions);
             })}
-            {lastSuggestion && suggestions.length > 0 && (
+            {suggestions.length > 0 && (
               <SuggestionButtons suggestions={suggestions} disabled={busy} onPick={(q) => sendMessage({ text: q })} />
+            )}
+            {suggesting && suggestions.length === 0 && m.id === messages[messages.length - 1]?.id && (
+              <p className="mt-2 text-xs text-muted-foreground">Finding follow-up questions…</p>
             )}
           </div>
         );

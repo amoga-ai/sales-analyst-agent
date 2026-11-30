@@ -38,7 +38,7 @@ function salesSpec(output: unknown) {
     };
 }
 
-// Order, product, customer and coupon totals: rows of name and total, drawn as a bar chart.
+// Order, product, customer and coupon totals: a table of rows, then a bar chart.
 function totalsSpec(tool: string, output: unknown) {
     const titles: Record<string, string> = {
         woocommerce__get_orders_report: "Orders by status",
@@ -46,12 +46,22 @@ function totalsSpec(tool: string, output: unknown) {
         woocommerce__get_customers_report: "Customers",
         woocommerce__get_coupons_report: "Coupons by type",
     };
-    const rows = (Array.isArray(output) ? output : ((output as { statuses?: unknown })?.statuses ?? [])) as { name: string; total: number }[];
+    const rows = (Array.isArray(output) ? output : ((output as { statuses?: unknown })?.statuses ?? [])) as { name: string; total: number; percent?: number }[];
     const shown = rows.filter((r) => r.total > 0);
-    if (!shown.length) return { root: "card", elements: { card: { type: "Card", props: { title: titles[tool] ?? "Report" }, children: ["none"] }, none: { type: "Text", props: { content: "No data yet." }, children: [] } } };    return {
+    // Order rows carry a percent share, so they get a Status / Count / Share table. Other reports get Name / Total.
+    const hasPercent = shown.some((r) => r.percent !== undefined);
+    const tableColumns = hasPercent ? ["Status", "Count", "Share"] : ["Name", "Total"];
+    const tableRows = shown.map((r) => (hasPercent ? [r.name, String(r.total), `${r.percent ?? 0}%`] : [r.name, String(r.total)]));
+
+    if (!shown.length) {
+        return { root: "card", elements: { card: { type: "Card", props: { title: titles[tool] ?? "Report" }, children: ["none"] }, none: { type: "Text", props: { content: "No data yet." }, children: [] } } };
+    }
+
+    return {
         root: "card",
         elements: {
-            card: { type: "Card", props: { title: titles[tool] ?? "Report" }, children: ["chart"] },
+            card: { type: "Card", props: { title: titles[tool] ?? "Report" }, children: ["table", "chart"] },
+            table: { type: "Table", props: { title: "", columns: tableColumns, rows: tableRows }, children: [] },
             chart: {
                 type: "BarChart",
                 props: {

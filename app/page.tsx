@@ -41,7 +41,7 @@ export default function Page() {
   if (agent.id === "woo-analyst-ai") {
     screen = <WooAnalystAIChat key={agent.id} toolbar={toolbar} title={agent.name} subtitle={agent.description} />;
   } else if (agent.id === "local-woo-analyst") {
-    screen = <WooAnalystAIChat key={agent.id} toolbar={toolbar} title={agent.name} subtitle={agent.description} api="/api/agents/local-woo-analyst/chat" model={localModel} />;
+    screen = <WooAnalystAIChat key={agent.id} toolbar={toolbar} title={agent.name} subtitle={agent.description} api="/api/agents/local-woo-analyst/chat" suggestApi="/api/agents/local-woo-analyst/suggest" model={localModel} />;
   } else if (agent.transport === "eve-template") {
     const isWoo = agent.id.startsWith("woo");
     screen = (

@@ -2,6 +2,7 @@
 
 import { defineRegistry } from "@json-render/react";
 import { catalog } from "./catalog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const gridCols: Record<number, string> = {
   2: "sm:grid-cols-2",
@@ -41,45 +42,31 @@ export const { registry } = defineRegistry(catalog, {
       </div>
     ),
     Table: ({ props }) => (
-      <div>
-        {props.title && (
-          <h4 className="mb-3 text-sm font-semibold">{props.title}</h4>
-        )}
-        <div className="overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
-          <table className="w-full text-sm">
-            <thead className="bg-zinc-50 dark:bg-zinc-950">
-              <tr>
+      <div className="space-y-3">
+        {props.title && <h4 className="text-sm font-semibold">{props.title}</h4>}
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800">
+          <Table>
+            <TableHeader>
+              <TableRow>
                 {props.columns.map((c, i) => (
-                  <th
-                    key={i}
-                    className={`px-4 py-3 text-xs font-medium uppercase tracking-wide text-zinc-500 ${i > 0 ? "text-right" : "text-left"
-                      }`}
-                  >
-                    {c}
-                  </th>
+                  <TableHead key={i} className={i > 0 ? "text-right" : ""}>{c}</TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {props.rows.map((row, r) => (
-                <tr key={r}>
+                <TableRow key={r}>
                   {row.map((cell, i) => (
-                    <td
-                      key={i}
-                      className={`px-4 py-3 capitalize tabular-nums ${i > 0 ? "text-right" : ""
-                        }`}
-                    >
-                      {cell}
-                    </td>
+                    <TableCell key={i} className={`capitalize tabular-nums ${i > 0 ? "text-right" : ""}`}>{cell}</TableCell>
                   ))}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       </div>
     ),
-        BarChart: ({ props }) => {
+    BarChart: ({ props }) => {
       const max = Math.max(1, ...props.values);
       // Each bar gets its own color.
       const palette = ["#7c3aed", "#db2777", "#0891b2", "#f59e0b", "#16a34a", "#dc2626", "#64748b"];

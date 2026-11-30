@@ -128,7 +128,16 @@ export async function POST(request: Request) {
 
     const result = streamText({
       model: chatModel(),
-      system: `${WOO_ANALYST_PROMPT}\n\nWhen the user asks for a dashboard, document or report page, call create_document with a title and a complete HTML page. When the user asks for a spreadsheet, sheet, table to download, or CSV, call create_sheet with a title and CSV data, and do not call any report tool for that request. Call each report tool only once per reply.\n\nAfter you answer any question about the store, call suggest_followups once with up to 3 short questions that the store reports can answer, such as "Which status has the most orders?". Do not call it for other replies.`,
+      system: `${WOO_ANALYST_PROMPT}
+      Rule 1: For every question about the store, your first action must be a call to a report tool, such as the orders-by-status or sales report. Do not answer a store question in text without calling a report tool first. This applies to every question, including follow-up questions and questions that repeat an earlier one.
+
+      Rule 2: Call each report tool only once per reply.
+
+      Rule 3: When the user asks for a spreadsheet, sheet, table to download, or CSV, call create_sheet with a title and CSV data, and do not call any report tool for that request. When the user asks for a dashboard, document or report page, call create_document with a title and a complete HTML page.
+
+      Rule 4: After you answer a store question, call suggest_followups once with up to 3 short questions that the store reports can answer. Do not call it for other replies.
+
+      Rule 5: The app shows the table and chart above your reply. Do not draw a table or repeat the numbers in a list. Write two or three short sentences about what the numbers mean.`,
       messages: await convertToModelMessages(messages),
       tools,
       stopWhen: stepCountIs(5),

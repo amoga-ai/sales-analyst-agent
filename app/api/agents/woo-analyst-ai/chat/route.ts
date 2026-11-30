@@ -1,24 +1,17 @@
-// Woo analyst chat API route. Uses LiteLLM when its settings are present, otherwise OpenRouter. Normal chat uses the Woo report tools. When report text is sent, it answers only from that text (used by the editor's AI wand).
+// Woo AI chat route for the Woo Analyst AI Chat. Uses OpenRouter with Qwen Flash only. Normal chat uses the Woo report tools. When report text is sent, it answers only from that text (used by the editor's AI wand).
 import { streamText, generateText, convertToModelMessages, stepCountIs, tool, jsonSchema, type UIMessage, type ToolSet } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { connectWooMcp, loadMcpTools, type WooMcpClient } from "@/lib/mcp/woo-client";
 import { WOO_ANALYST_PROMPT } from "@/lib/agents/woo-analyst-prompt";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// Picks the model: LiteLLM (the local Ollama model behind it) when LITELLM_BASE_URL is set, otherwise OpenRouter.
+// Uses OpenRouter with the Qwen Flash model unless OPENROUTER_MODEL says otherwise.
 function chatModel() {
-  const litellmUrl = process.env.LITELLM_BASE_URL;
-  if (litellmUrl) {
-    return createOpenAICompatible({
-      name: "litellm",
-      baseURL: litellmUrl,
-      apiKey: process.env.LITELLM_API_KEY ?? "",
-    })(process.env.LITELLM_MODEL ?? "my-ai");
-  }
-  return createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY ?? "" })(process.env.OPENROUTER_MODEL ?? "");
+  return createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY ?? "" })(
+    process.env.OPENROUTER_MODEL ?? "qwen/qwen3.6-flash",
+  );
 }
 
 // Rules for answers that may use only the report text sent with the question.
@@ -70,13 +63,13 @@ function lastUserText(messages: UIMessage[]): string {
 }
 
 export async function POST(request: Request) {
-  // Checks the model and MCP settings. A model is needed from LiteLLM or from OpenRouter.
-  const hasModel = Boolean(process.env.LITELLM_BASE_URL) || Boolean(process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL);
+  // Checks the OpenRouter key and MCP settings. The model comes from OpenRouter only.
+  const hasModel = Boolean(process.env.OPENROUTER_API_KEY);
   const mcpUrl = process.env.WOO_MCP_URL;
   const mcpToken = process.env.WOO_MCP_TOKEN;
   if (!hasModel || !mcpUrl || !mcpToken) {
     return Response.json(
-      { error: "A model (LITELLM_BASE_URL, or OPENROUTER_API_KEY and OPENROUTER_MODEL), WOO_MCP_URL and WOO_MCP_TOKEN must be set" },
+      { error: "OPENROUTER_API_KEY, WOO_MCP_URL and WOO_MCP_TOKEN must be set" },
       { status: 500 },
     );
   }
@@ -136,7 +129,17 @@ export async function POST(request: Request) {
 
     const result = streamText({
       model: chatModel(),
-      system: `${WOO_ANALYST_PROMPT}\n\nWhen the user asks for a dashboard, document or report page, call create_document with a title and a complete HTML page. When the user asks for a spreadsheet, sheet, table to download, or CSV, call create_sheet with a title and CSV data, and do not call any report tool for that request. Call each report tool only once per reply.\n\nAfter you answer any question about the store, call suggest_followups once with up to 3 short questions that the store reports can answer, such as "Which status has the most orders?". Do not call it for other replies.`,
+      system: `${WOO_ANALYST_PROMPT}
+
+      Rule 1: For every question about the store, your first action must be a call to a report tool, such as the orders-by-status or sales report. Do not answer a store question in text without calling a report tool first. This applies to every question, including follow-up questions and questions that repeat an earlier one.
+
+      Rule 2: Call each report tool only once per reply.
+
+      Rule 3: When the user asks for a spreadsheet, sheet, table to download, or CSV, call create_sheet with a title and CSV data, and do not call any report tool for that request. When the user asks for a dashboard, document or report page, call create_document with a title and a complete HTML page.
+
+      Rule 4: After you answer a store question, call suggest_followups once with up to 3 short questions that the store reports can answer. Do not call it for other replies.
+
+      Rule 5: The app shows the table and chart above your reply. Do not draw a table or repeat the numbers in a list. Write two or three short sentences about what the numbers mean.`,
       messages: await convertToModelMessages(messages),
       tools,
       stopWhen: stepCountIs(5),
