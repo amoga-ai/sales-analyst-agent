@@ -12,7 +12,14 @@ function chatModel() {
     name: "litellm",
     baseURL: process.env.LITELLM_BASE_URL ?? "",
     apiKey: process.env.LITELLM_API_KEY ?? "",
-  })(process.env.LOCAL_LITELLM_MODEL ?? "phi4-mini");
+    fetch: async (url, init) => {
+      const body = JSON.parse(String(init?.body ?? "{}"));
+      return fetch(url, {
+        ...init,
+        body: JSON.stringify({ ...body, chat_template_kwargs: { enable_thinking: false } }),
+      });
+    },
+  })(process.env.LOCAL_LITELLM_MODEL ?? "qwen3.8-4b-q4");
 }
 
 // Rules for answers that may use only the report text sent with the question.
@@ -64,7 +71,7 @@ function lastUserText(messages: UIMessage[]): string {
 }
 
 export async function POST(request: Request) {
-  const hasModel = Boolean(process.env.LITELLM_BASE_URL);  const mcpUrl = process.env.WOO_MCP_URL;
+  const hasModel = Boolean(process.env.LITELLM_BASE_URL); const mcpUrl = process.env.WOO_MCP_URL;
   const mcpToken = process.env.WOO_MCP_TOKEN;
   if (!hasModel || !mcpUrl || !mcpToken) {
     return Response.json(

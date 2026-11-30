@@ -32,6 +32,13 @@ export async function POST(request: Request) {
         name: "litellm",
         baseURL,
         apiKey: process.env.LITELLM_API_KEY ?? "",
+        fetch: async (url, init) => {
+            const body = JSON.parse(String(init?.body ?? "{}"));
+            return fetch(url, {
+                ...init,
+                body: JSON.stringify({ ...body, chat_template_kwargs: { enable_thinking: false } }),
+            });
+        },
     })(process.env.LOCAL_LITELLM_MODEL ?? "phi4-mini");
 
     try {
