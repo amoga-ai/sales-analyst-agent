@@ -64,12 +64,13 @@ export default function WooApiLocalChat({ toolbar, title, subtitle, welcome }: P
             if (!res.ok) throw new Error(data.error ?? "Request failed");
             setOrders(data.orders);
             setEntries((prev) => [...prev, { kind: "orders", title: label, orders: data.orders }]);
+            const previous = suggestions;
             setSuggestions([]);
             setSuggesting(true);
             fetch("/api/woo-api-local/suggest", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ orders: data.orders }),
+                body: JSON.stringify({ orders: data.orders, title: label, avoid: previous }),
             })
                 .then((r) => r.json())
                 .then((d) => setSuggestions(d.suggestions ?? []))

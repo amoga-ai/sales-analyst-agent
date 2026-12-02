@@ -102,8 +102,8 @@
         "description": "Company brain agent with private memory."
     },
     {
-        "id": "eve-woo-api-localai",
-        "name": "Eve Woo API LocalAI Agent",
+        "id": "woo-api-localai",
+        "name": "Woo API LocalAI Agent",
         "type": "agent",
         "status": "ready",
         "transport": "woo-api-local",
@@ -111,5 +111,16 @@
         "model": "qwen3.8-4b-q4",
         "welcome": "Hi, I'm the Eve Woo API LocalAI Agent. Pick Top 10 orders to see the list, then choose a follow-up.",
         "description": "Top orders from the WooCommerce API. Follow-up answers use only that list, with the local AI."
+    },
+    {
+        "id": "eve-woo-api-agent-local-llm",
+        "name": "Eve Woo API Agent Local LLM",
+        "type": "agent",
+        "status": "ready",
+        "transport": "eve-woo-buttons",
+        "url": "",
+        "model": "qwen3.8-4b-q4",
+        "welcome": "Hi, I'm the Eve Woo API Agent. Pick Top 10 orders to see the list, then choose a follow-up.",
+        "description": "Top orders from the WooCommerce API through Eve. Follow-up answers use only that list, with the local AI."
     }
 ]

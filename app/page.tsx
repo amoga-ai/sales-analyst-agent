@@ -15,6 +15,7 @@ import AgentChat from "@/components/AgentChat";
 import { ArtifactProvider } from "@/components/ArtifactProvider";
 import WooAnalystAIChat from "@/components/WooAnalystAIChat";
 import WooApiLocalChat from "@/components/WooApiLocalChat";
+import WooEveButtonsChat from "@/components/WooEveButtonsChat";
 import BrainChat from "@/components/BrainChat";
 // Preset buttons, shown only on the Woo agents.
 const WOO_PRESETS = PRESETS.map(({ id, label }) => ({ id, label }));
@@ -67,6 +68,8 @@ export default function Page() {
     screen = <BrainChat key={agent.id} toolbar={toolbar} welcome={agent.welcome} title={agent.name} subtitle={agent.description} />;
   } else if (agent.transport === "woo-api-local") {
     screen = <WooApiLocalChat key={agent.id} toolbar={toolbar} title={agent.name} subtitle={agent.description} welcome={agent.welcome} />;
+  } else if (agent.transport === "eve-woo-buttons") {
+    screen = <WooEveButtonsChat key={agent.id} toolbar={toolbar} title={agent.name} subtitle={agent.description} welcome={agent.welcome} />;
   } else {
     screen = <WorkflowChat key={agent.id} toolbar={toolbar} flow={agent.flow} />;
   }

@@ -1,12 +1,13 @@
-// Answers one question using only the orders list sent with it. No Woo API, no MCP, no tools. Thinking is off for speed.
+// Answers one question using facts the code computed from the orders list. The model only writes the answer; it does no math.
 import { generateText } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { listFacts, type ListRow } from "@/lib/woo/list-facts";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-// The rules for answers: only the orders in the message, no outside numbers.
-const ANSWER_PROMPT = `You answer questions about one list of WooCommerce orders. Use only the orders in the message. Do not use outside knowledge and do not invent numbers. If the list does not contain the answer, reply only: "This list does not have that information." Keep the answer to two or three short sentences. Use the order numbers and amounts exactly as given.`;
+// The rules for answers: use only the facts given, copy the numbers exactly, and never calculate.
+const ANSWER_PROMPT = `You answer questions about one list of WooCommerce orders using only the facts in the message. The facts were calculated by code. Copy every number exactly as given. Do not add, subtract, average, or compare amounts yourself. If the facts do not contain the answer, reply only: "This list does not have that information." Keep the answer to one or two short sentences and say it covers only the orders in this list.`;
 
 export async function POST(request: Request) {
   const baseURL = process.env.LITELLM_BASE_URL;
@@ -23,7 +24,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "A question and the orders list are required." }, { status: 400 });
   }
 
-  // Uses the same local model as the other local routes, with thinking turned off for speed.
+  // The code works out the facts first; the model never sees the raw amounts to add up.
+  const facts = listFacts(body.orders as ListRow[]);
+  if (!facts) return Response.json({ error: "The list is empty." }, { status: 400 });
+
   const model = createOpenAICompatible({
     name: "litellm",
     baseURL,
@@ -41,8 +45,8 @@ export async function POST(request: Request) {
     const { text } = await generateText({
       model,
       system: ANSWER_PROMPT,
-      prompt: `Question: ${question}\n\nOrders JSON:\n${JSON.stringify(body.orders)}`,
-      maxOutputTokens: 500,
+      prompt: `Question: ${question}\n\nFacts for this list (calculated by code):\n${JSON.stringify(facts)}`,
+      maxOutputTokens: 300,
     });
     return Response.json({ text: text.trim() });
   } catch (error) {
