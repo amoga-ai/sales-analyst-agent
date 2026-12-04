@@ -122,5 +122,16 @@
         "model": "qwen3.8-4b-q4",
         "welcome": "Hi, I'm the Eve Woo API Agent. Pick Top 10 orders to see the list, then choose a follow-up.",
         "description": "Top orders from the WooCommerce API through Eve. Follow-up answers use only that list, with the local AI."
+    },
+    {
+        "id": "eve-local-llm-db-analyst",
+        "name": "Eve Local LLM DB Analyst",
+        "type": "agent",
+        "status": "ready",
+        "transport": "eve-template",
+        "url": "http://laho36lsbq78dkjidflj0xdm.72.60.234.126.sslip.io",
+        "model": "qwen3.8-4b-q4",
+        "welcome": "Hi, I'm the Eve Local LLM DB Analyst. Ask me about the tables, for example: How many rows are in the orders table?",
+        "description": "Local database analyst. Answers questions with a read-only SQL tool and the local AI."
     }
 ]

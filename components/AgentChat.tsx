@@ -12,6 +12,7 @@ import { ReportCard } from "@/components/ArtifactProvider";
 import ReportFormats from "@/components/ReportFormats";
 import { specHasData } from "@/components/FormatButtons";
 import PresetBar from "@/components/PresetBar";
+import { ReportBlock } from "@/components/reports/ReportBlock";
 
 // Turns a report result from a dynamic-tool part or a data-report part into a spec, or null if the part isn't a report.
 function reportSpecOf(part: any): any | null {
@@ -20,13 +21,20 @@ function reportSpecOf(part: any): any | null {
     return null;
 }
 
-function CardWithFormats({ spec }: { spec: any }) {
+function SuggestionRow({ items, disabled, onPick }: { items: string[]; disabled: boolean; onPick: (text: string) => void }) {
     return (
-        <div className="flex w-full flex-col gap-2">
-            <ReportCard spec={spec} />
-            {specHasData(spec) && <ReportFormats spec={spec} />}
+        <div className="flex flex-wrap gap-2">
+            {items.map((text) => (
+                <button key={text} type="button" disabled={disabled} onClick={() => onPick(text)} className="rounded-full border border-zinc-300 bg-white px-3 py-1.5 text-sm hover:border-zinc-500 disabled:opacity-50">
+                    {text}
+                </button>
+            ))}
         </div>
     );
+}
+
+function CardWithFormats({ spec }: { spec: any }) {
+    return <ReportBlock spec={spec} />;
 }
 
 export default function AgentChat({
@@ -122,6 +130,10 @@ export default function AgentChat({
                                 </div>
                             );
                         }
+                        // Workflow suggestions from the chat stream, shown as buttons under the reply
+                        if (part.type === "data-suggestions") {
+                            if (part.type === "data-suggestions") return null;
+                        }
                         // Approval request as buttons.
                         if (part.type === "data-approval") {
                             const data = (part as any).data as ApprovalData;
@@ -138,6 +150,9 @@ export default function AgentChat({
                         }
                         return null;
                     })}
+                    {m.parts.filter((p) => p.type === "data-suggestions").map((p, j) => (
+                        <SuggestionRow key={`suggestions-${j}`} items={(p as any).data.items} disabled={busy} onPick={(text) => sendMessage({ text })} />
+                    ))}
                 </div>
             ))}
             {busy && <p className="text-xs text-zinc-500">Working…</p>}
